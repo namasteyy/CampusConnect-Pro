@@ -9,6 +9,15 @@ This is my college project for the Placement Portal. It helps students find jobs
 - **Database:** SQLite (ppa.db)
 - **Background Tasks:** Celery with Redis
 
+## AI Features (Resume Matching)
+- **Resume upload:** students upload a PDF/TXT resume on their profile page. The text is extracted and skills (Python, SQL, React, ...) are detected automatically.
+- **Recommended drives:** the student dashboard ranks eligible open drives by an AI match score and shows "skills you have" / "skills to learn".
+- **Applicant ranking:** companies see each applicant's match score, matched/missing skills, and the uploaded resume, with the best matches first.
+
+How the score works: `60% semantic similarity` (resume vs. job text embeddings) + `40% skill coverage` (share of the drive's required skills found in the resume). Code lives in `backend/ai/`.
+
+Embeddings use `sentence-transformers` (all-MiniLM-L6-v2) if installed (`pip install sentence-transformers`), otherwise a built-in lightweight model that works offline with no extra setup. Force one with `AI_EMBEDDING_BACKEND=hashing` or `AI_EMBEDDING_BACKEND=sentence-transformers`. Existing databases get the new columns added automatically on startup.
+
 ## How to Run:
 
 ### 1. Setup Backend

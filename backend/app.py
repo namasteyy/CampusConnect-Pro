@@ -10,6 +10,22 @@ from .models import User, Role, roles_users
 from flask_security import SQLAlchemyUserDatastore
 from flask_cors import CORS
 
+# db.create_all() never adds new columns to tables that already exist,
+# so older ppa.db files get the AI columns added here (simple SQLite migration)
+def add_missing_columns():
+    from sqlalchemy import inspect, text
+    new_columns = {
+        'student_profile': ['resume_filename VARCHAR(255)', 'resume_text TEXT', 'skills TEXT', 'embedding TEXT'],
+        'placement_drive': ['embedding TEXT'],
+    }
+    inspector = inspect(db.engine)
+    for table, columns in new_columns.items():
+        existing = {c['name'] for c in inspector.get_columns(table)}
+        for col in columns:
+            if col.split()[0] not in existing:
+                db.session.execute(text(f'ALTER TABLE {table} ADD COLUMN {col}'))
+    db.session.commit()
+
 # Our factory function to create the Flask app
 def create_app(config_class=Config):
     app = Flask(__name__)
@@ -75,6 +91,7 @@ def create_app(config_class=Config):
     # Create the database tables if they don't exist
     with app.app_context():
         db.create_all()
+        add_missing_columns()
         
         # Create the starting roles for the system
         user_datastore.find_or_create_role(name='admin', description='System Admin')

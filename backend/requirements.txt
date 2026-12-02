@@ -10,3 +10,6 @@ bcrypt
 Flask-Caching
 requests
 xhtml2pdf
+pypdf
+# Optional: real semantic embeddings for AI matching (falls back to a built-in model if missing)
+# sentence-transformers

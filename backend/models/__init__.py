@@ -42,6 +42,11 @@ class StudentProfile(db.Model):
     resume_link = db.Column(db.String(255))
     status = db.Column(db.String(20), default='Active') # Can be Active, Placed, etc.
     report_format = db.Column(db.String(10), default='HTML') # HTML or PDF
+    # AI matching fields (filled when a resume is uploaded)
+    resume_filename = db.Column(db.String(255))  # stored file name inside instance/resumes
+    resume_text = db.Column(db.Text)              # text extracted from the resume
+    skills = db.Column(db.Text)                   # comma-separated skills found in the resume
+    embedding = db.Column(db.Text)                # JSON vector of the resume text
 
 # Profile details for a Company
 class CompanyProfile(db.Model):
@@ -68,6 +73,7 @@ class PlacementDrive(db.Model):
     deadline = db.Column(db.DateTime, nullable=False)
     date_created = db.Column(db.DateTime, default=datetime.datetime.utcnow)
     status = db.Column(db.String(20), default='Pending') 
+    embedding = db.Column(db.Text)  # JSON vector of title + description + requirements (AI matching)
 
     company = db.relationship('CompanyProfile', backref='drives')
 

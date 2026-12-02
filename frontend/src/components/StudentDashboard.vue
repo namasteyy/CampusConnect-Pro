@@ -61,6 +61,58 @@
             </div>
         </div>
 
+        <!-- AI Recommendations Section -->
+        <div class="card shadow-sm p-4 mb-5">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h4 class="mb-1"><i class="fas fa-magic text-primary me-2"></i>Recommended for You</h4>
+                    <p class="text-muted small mb-0" v-if="recommendations.has_resume">Open drives you're eligible for, ranked by how well they match your resume.</p>
+                    <p class="text-muted small mb-0" v-else>Open drives you're eligible for (soonest deadline first).</p>
+                </div>
+                <button class="btn btn-sm btn-outline-primary rounded-pill" @click="loadRecommendations" :disabled="recLoading">
+                    <i :class="['fas fa-sync-alt', recLoading ? 'fa-spin' : '']"></i>
+                </button>
+            </div>
+
+            <div v-if="!recommendations.has_resume" class="alert alert-info d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-file-upload me-2"></i>Upload your resume to get AI match scores and skill-gap tips.</span>
+                <button class="btn btn-sm btn-primary" @click="view = 'profile'">Upload Resume</button>
+            </div>
+
+            <div class="row g-3">
+                <div v-for="drive in recommendations.drives" :key="drive.id" class="col-md-6">
+                    <div class="card h-100 shadow-sm p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <h5 class="mb-0 text-main">{{ drive.title }}</h5>
+                                <div class="text-muted small">{{ drive.company }} · {{ drive.package || 'Not Disclosed' }}</div>
+                            </div>
+                            <span v-if="drive.match" :class="['badge fs-6', matchBadgeClass(drive.match.score)]" :title="drive.match.label">
+                                {{ drive.match.score }}%
+                            </span>
+                        </div>
+                        <div v-if="drive.match" class="small mb-2">
+                            <div v-if="drive.match.matched_skills.length" class="mb-1">
+                                <span class="text-muted me-1">You have:</span>
+                                <span v-for="sk in drive.match.matched_skills" :key="sk" class="badge bg-success bg-opacity-10 text-success me-1">{{ sk }}</span>
+                            </div>
+                            <div v-if="drive.match.missing_skills.length">
+                                <span class="text-muted me-1">To learn:</span>
+                                <span v-for="sk in drive.match.missing_skills" :key="sk" class="badge bg-warning bg-opacity-10 text-warning me-1">{{ sk }}</span>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-auto pt-2">
+                            <span class="text-muted small"><i class="far fa-clock me-1"></i>{{ formatDate(drive.deadline) }}</span>
+                            <button class="btn btn-sm btn-primary rounded-pill px-3" @click="openRecommended(drive)">View & Apply</button>
+                        </div>
+                    </div>
+                </div>
+                <div v-if="recommendations.drives.length === 0 && !recLoading" class="col-12 text-center py-4 text-muted">
+                    No open drives to recommend right now.
+                </div>
+            </div>
+        </div>
+
         <!-- Organizations Section -->
         <div class="card shadow-sm p-4 mb-5">
             <div class="d-flex justify-content-between align-items-center mb-4">
@@ -242,6 +294,33 @@
                         <p class="text-main fs-5-light">{{ selectedDrive.description || 'No description provided.' }}</p>
                     </div>
                     
+                    <div class="mb-5">
+                        <h5 class="text-primary text-uppercase small fw-bold mb-3 ls-1">AI Resume Match</h5>
+                        <div v-if="driveMatch" class="p-4 rounded-4 border">
+                            <div class="d-flex align-items-center gap-3 mb-3">
+                                <span :class="['badge fs-4', matchBadgeClass(driveMatch.score)]">{{ driveMatch.score }}%</span>
+                                <div>
+                                    <div class="fw-bold">{{ driveMatch.label }}</div>
+                                    <div class="text-muted small">
+                                        Resume similarity {{ driveMatch.semantic_similarity }}%
+                                        <span v-if="driveMatch.skill_coverage !== null"> · Skills covered {{ driveMatch.skill_coverage }}%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div v-if="driveMatch.matched_skills.length" class="mb-2">
+                                <span class="text-muted small me-1">Skills you have:</span>
+                                <span v-for="sk in driveMatch.matched_skills" :key="sk" class="badge bg-success bg-opacity-10 text-success me-1">{{ sk }}</span>
+                            </div>
+                            <div v-if="driveMatch.missing_skills.length">
+                                <span class="text-muted small me-1">Skills to highlight or learn:</span>
+                                <span v-for="sk in driveMatch.missing_skills" :key="sk" class="badge bg-warning bg-opacity-10 text-warning me-1">{{ sk }}</span>
+                            </div>
+                        </div>
+                        <div v-else class="text-muted small">
+                            <a href="#" @click.prevent="view = 'profile'">Upload your resume</a> to see how well you match this role.
+                        </div>
+                    </div>
+
                      <div class="mb-5" v-if="selectedDrive.requirements">
                         <h5 class="text-primary text-uppercase small fw-bold mb-3 ls-1">Eligibility & Requirements</h5>
                         <div class="bg-primary bg-opacity-5 p-4 rounded-4">
@@ -327,6 +406,23 @@
                             </select>
                         </div>
                     </div>
+                    <div class="mt-4 p-4 border rounded-4">
+                        <label class="form-label text-muted small fw-bold text-uppercase">Resume File (PDF or TXT, used for AI matching)</label>
+                        <div class="d-flex gap-2">
+                            <input type="file" ref="resumeInput" accept=".pdf,.txt" class="form-control" @change="resumeFile = $event.target.files[0]">
+                            <button type="button" class="btn btn-outline-primary text-nowrap" @click="uploadResume" :disabled="!resumeFile || resumeUploading">
+                                <span v-if="resumeUploading"><i class="fas fa-spinner fa-spin me-1"></i> Analysing...</span>
+                                <span v-else><i class="fas fa-upload me-1"></i> Upload</span>
+                            </button>
+                        </div>
+                        <div v-if="profile.has_resume_file" class="mt-3">
+                            <a href="#" class="small" @click.prevent="viewMyResume"><i class="fas fa-file-pdf me-1"></i>View uploaded resume</a>
+                        </div>
+                        <div v-if="profile.skills && profile.skills.length" class="mt-3">
+                            <div class="text-muted small mb-1">Skills detected in your resume:</div>
+                            <span v-for="sk in profile.skills" :key="sk" class="badge bg-primary bg-opacity-10 text-primary me-1 mb-1">{{ sk }}</span>
+                        </div>
+                    </div>
                     <div class="mt-5 d-grid">
                         <button type="submit" class="btn btn-primary btn-lg">Save Profile Changes</button>
                     </div>
@@ -361,14 +457,22 @@ export default {
           degree: '',
           cgpa: 0,
           resume_link: '',
-          report_format: 'HTML'
+          report_format: 'HTML',
+          has_resume_file: false,
+          skills: []
       },
       token: '', // Authentication token
       companySearch: '', // For the search bar
       showEligibleOnly: false,
       notifications: [],
       csvReady: false,
-      exportLoading: false
+      exportLoading: false,
+      // AI matching
+      recommendations: { has_resume: false, drives: [] },
+      recLoading: false,
+      driveMatch: null,
+      resumeFile: null,
+      resumeUploading: false
     }
   },
   computed: {
@@ -391,6 +495,7 @@ export default {
   async created() {
     this.token = localStorage.getItem('token')
     await this.loadDashboardData()
+    await this.loadRecommendations()
     await this.loadProfile() // For name
     await this.fetchNotifications()
     // Poll for notifications
@@ -423,9 +528,75 @@ export default {
             alert('Failed to load company details')
         }
     },
-    viewDrive(drive) {
+    async viewDrive(drive) {
         this.selectedDrive = drive
+        this.driveMatch = null
         this.view = 'drive_details'
+        try {
+            const res = await axios.get(`http://localhost:5001/api/student/drives/${drive.id}/match`, {
+                headers: { 'Authentication-Token': this.token }
+            })
+            this.driveMatch = res.data
+        } catch (e) {
+            this.driveMatch = null // 404 = no resume uploaded yet
+        }
+    },
+    async loadRecommendations() {
+        this.recLoading = true
+        try {
+            const res = await axios.get('http://localhost:5001/api/student/drives/recommended', {
+                headers: { 'Authentication-Token': this.token }
+            })
+            this.recommendations = res.data
+        } catch (e) {
+            console.error('Failed to load recommendations', e)
+        } finally {
+            this.recLoading = false
+        }
+    },
+    async openRecommended(drive) {
+        // Load the company so "Back to Company" works, then open the drive
+        await this.viewCompany(drive.company_id)
+        const full = this.selectedCompany?.drives?.find(d => d.id === drive.id) || drive
+        await this.viewDrive(full)
+    },
+    async uploadResume() {
+        if (!this.resumeFile) return
+        const form = new FormData()
+        form.append('resume', this.resumeFile)
+        this.resumeUploading = true
+        try {
+            const res = await axios.post('http://localhost:5001/api/student/resume', form, {
+                headers: { 'Authentication-Token': this.token }
+            })
+            this.profile.skills = res.data.skills
+            this.profile.has_resume_file = true
+            this.resumeFile = null
+            if (this.$refs.resumeInput) this.$refs.resumeInput.value = ''
+            alert(`Resume analysed! Found ${res.data.skills.length} skills.`)
+            await this.loadRecommendations()
+        } catch (e) {
+            alert(e.response?.data?.message || 'Failed to upload resume')
+        } finally {
+            this.resumeUploading = false
+        }
+    },
+    async viewMyResume() {
+        try {
+            const res = await axios.get('http://localhost:5001/api/student/resume', {
+                headers: { 'Authentication-Token': this.token },
+                responseType: 'blob'
+            })
+            window.open(window.URL.createObjectURL(res.data), '_blank')
+        } catch (e) {
+            alert('Could not open resume')
+        }
+    },
+    matchBadgeClass(score) {
+        if (score >= 75) return 'bg-success'
+        if (score >= 55) return 'bg-primary'
+        if (score >= 35) return 'bg-warning text-dark'
+        return 'bg-secondary'
     },
     async loadProfile() {
         const config = { headers: { 'Authentication-Token': this.token } }
@@ -445,6 +616,7 @@ export default {
             alert('Profile updated successfully')
             this.view = 'dashboard'
             await this.loadDashboardData() // Refresh real-time eligibility
+            await this.loadRecommendations()
         } catch (e) {
             alert('Failed to update profile')
         }
@@ -458,6 +630,7 @@ export default {
         alert('Applied successfully!')
         this.view = 'dashboard'
         await this.loadDashboardData()
+        await this.loadRecommendations()
       } catch (e) {
         alert(e.response?.data?.message || 'Failed to apply')
       }

@@ -1,5 +1,6 @@
 # These are the API routes for Student actions
-from flask import Blueprint, jsonify, request, send_file
+from flask import Blueprint, jsonify, request, send_file, current_app
+from werkzeug.utils import secure_filename
 from flask_security import roles_required, current_user
 from ..extensions import db, cache
 from ..models import StudentProfile, PlacementDrive, CompanyProfile, Application
@@ -40,7 +41,9 @@ def profile():
         'degree': my_profile.degree,
         'department': my_profile.department,
         'resume_link': my_profile.resume_link,
-        'report_format': my_profile.report_format
+        'report_format': my_profile.report_format,
+        'has_resume_file': bool(my_profile.resume_filename),
+        'skills': [x for x in (my_profile.skills or '').split(',') if x]
     })
 
 # Helper function to create a unique cache key for each student
@@ -271,3 +274,137 @@ def download_csv():
         as_attachment=True,
         download_name=filename
     )
+
+
+# ------------------------------------------------------------------
+# AI features: resume upload + smart drive recommendations
+# ------------------------------------------------------------------
+
+def eligibility_issue(student, drive):
+    """Return why a student can't apply to a drive, or None if they can (same rules as apply_drive)."""
+    if student.cgpa < (drive.criteria_cgpa or 0):
+        return f'Required CGPA is {drive.criteria_cgpa}'
+    if drive.criteria_branch:
+        allowed = [b.strip().lower() for b in drive.criteria_branch.split(',')]
+        if (student.department or '').lower().strip() not in allowed:
+            return 'Your department is not eligible'
+    if drive.criteria_degree and student.degree:
+        if drive.criteria_degree.lower().strip() != student.degree.lower().strip():
+            return f'Required degree: {drive.criteria_degree}'
+    if drive.criteria_year and student.year:
+        if drive.criteria_year != student.year:
+            return f'Only for batch {drive.criteria_year}'
+    return None
+
+
+def resume_folder():
+    folder = current_app.config['RESUME_UPLOAD_FOLDER']
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+# Upload a resume (PDF/TXT). We extract its text, detect skills and build an embedding.
+@student_bp.route('/resume', methods=['POST'])
+@roles_required('student')
+def upload_resume():
+    from ..ai.resume_parser import allowed_file, extract_text
+    from ..ai.matching import index_student
+
+    student_obj = current_user.student_profile
+    uploaded = request.files.get('resume')
+    if not uploaded or not uploaded.filename:
+        return jsonify({'message': 'Please choose a resume file'}), 400
+    if not allowed_file(uploaded.filename):
+        return jsonify({'message': 'Only PDF or TXT resumes are allowed'}), 400
+
+    file_bytes = uploaded.read()
+    try:
+        text = extract_text(file_bytes, uploaded.filename)
+    except ValueError as err:
+        return jsonify({'message': str(err)}), 400
+
+    # Save the file as student_<id>.<ext> (replacing any older upload)
+    ext = uploaded.filename.rsplit('.', 1)[1].lower()
+    folder = resume_folder()
+    for old in glob.glob(os.path.join(folder, f'student_{student_obj.id}.*')):
+        os.remove(old)
+    stored_name = secure_filename(f'student_{student_obj.id}.{ext}')
+    with open(os.path.join(folder, stored_name), 'wb') as f:
+        f.write(file_bytes)
+
+    student_obj.resume_filename = stored_name
+    student_obj.resume_text = text
+    index_student(student_obj)  # skills + embedding
+    db.session.commit()
+
+    return jsonify({
+        'message': 'Resume uploaded and analysed!',
+        'skills': [x for x in (student_obj.skills or '').split(',') if x],
+        'characters_extracted': len(text)
+    })
+
+
+# Download my own uploaded resume
+@student_bp.route('/resume', methods=['GET'])
+@roles_required('student')
+def download_my_resume():
+    student_obj = current_user.student_profile
+    if not student_obj.resume_filename:
+        return jsonify({'message': 'No resume uploaded yet'}), 404
+    path = os.path.join(resume_folder(), student_obj.resume_filename)
+    if not os.path.exists(path):
+        return jsonify({'message': 'Resume file is missing, please upload again'}), 404
+    return send_file(path, as_attachment=False, download_name=student_obj.resume_filename)
+
+
+# Open drives the student is eligible for and hasn't applied to, ranked by AI match score
+@student_bp.route('/drives/recommended', methods=['GET'])
+@roles_required('student')
+def recommended_drives():
+    from ..ai.matching import match
+
+    student_obj = current_user.student_profile
+    limit = request.args.get('limit', 10, type=int)
+    applied_ids = {a.drive_id for a in student_obj.applications}
+
+    results = []
+    for d in PlacementDrive.query.filter_by(status='Open').all():
+        if d.id in applied_ids or eligibility_issue(student_obj, d):
+            continue
+        if d.deadline and d.deadline < datetime.datetime.now():
+            continue
+        results.append({
+            'id': d.id,
+            'company_id': d.company_id,
+            'company': d.company.name,
+            'title': d.title,
+            'description': d.description,
+            'requirements': d.requirements,
+            'package': d.package,
+            'deadline': d.deadline.isoformat(),
+            'is_eligible': True,
+            'match': match(student_obj, d)
+        })
+    db.session.commit()  # save any embeddings computed on the fly
+
+    has_resume = bool(student_obj.resume_text)
+    if has_resume:
+        results.sort(key=lambda r: r['match']['score'], reverse=True)
+    else:
+        results.sort(key=lambda r: r['deadline'])  # no resume: soonest deadline first
+
+    return jsonify({'has_resume': has_resume, 'drives': results[:limit]})
+
+
+# Match details (score, matched / missing skills) for one drive
+@student_bp.route('/drives/<int:drive_id>/match', methods=['GET'])
+@roles_required('student')
+def drive_match(drive_id):
+    from ..ai.matching import match
+
+    drive_obj = PlacementDrive.query.get_or_404(drive_id)
+    result = match(current_user.student_profile, drive_obj)
+    db.session.commit()
+    if result is None:
+        return jsonify({'message': 'Upload your resume to see your match score'}), 404
+    return jsonify(result)

@@ -1,8 +1,9 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, send_file, current_app
 from flask_security import roles_required, current_user
 from ..extensions import db, cache
 from ..models import PlacementDrive, Application, StudentProfile
 import datetime
+import os
 
 # Blueprint for all company-related API calls
 company_bp = Blueprint('company', __name__)
@@ -111,7 +112,8 @@ def update_drive(drive_id):
         
         if 'deadline' in data:
             drive_obj.deadline = datetime.datetime.strptime(data['deadline'], '%Y-%m-%d')
-            
+
+        drive_obj.embedding = None  # text may have changed; AI vector is rebuilt on next use
         db.session.commit()
         
         # Invalidate caches
@@ -134,6 +136,8 @@ def get_drive_applications(drive_id):
     if target_drive.company_id != current_user.company_profile.id:
         return jsonify({'message': 'You cannot view this'}), 403
         
+    from ..ai.matching import match
+
     apps = Application.query.filter_by(drive_id=target_drive.id).all()
     results = []
     for a in apps:
@@ -141,10 +145,36 @@ def get_drive_applications(drive_id):
             'id': a.id,
             'student_name': a.student.name,
             'cgpa': a.student.cgpa,
+            'department': a.student.department,
             'status': a.status, 
-            'resume': a.student.resume_link
+            'resume': a.student.resume_link,
+            'has_resume_file': bool(a.student.resume_filename),
+            'skills': [x for x in (a.student.skills or '').split(',') if x],
+            'match': match(a.student, target_drive)  # None if the student has no resume
         })
+    db.session.commit()  # save any embeddings computed on the fly
+
+    # Best AI match first (applicants without a resume go last, then by CGPA)
+    if request.args.get('sort', 'match') == 'match':
+        results.sort(key=lambda r: (r['match'] is not None,
+                                    r['match']['score'] if r['match'] else 0,
+                                    r['cgpa']), reverse=True)
     return jsonify(results)
+
+# Download the resume a student uploaded for an application to one of our drives
+@company_bp.route('/application/<int:app_id>/resume', methods=['GET'])
+@roles_required('company')
+def download_applicant_resume(app_id):
+    target_app = Application.query.get_or_404(app_id)
+    if target_app.drive.company_id != current_user.company_profile.id:
+        return jsonify({'message': 'Unauthorized access'}), 403
+    student = target_app.student
+    if not student.resume_filename:
+        return jsonify({'message': 'This student has not uploaded a resume'}), 404
+    path = os.path.join(current_app.config['RESUME_UPLOAD_FOLDER'], student.resume_filename)
+    if not os.path.exists(path):
+        return jsonify({'message': 'Resume file is missing'}), 404
+    return send_file(path, as_attachment=False, download_name=student.resume_filename)
     
 # Update the status of a student's application (Accept/Reject)
 @company_bp.route('/application/<int:app_id>/status', methods=['POST'])

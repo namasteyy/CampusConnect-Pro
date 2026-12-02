@@ -36,3 +36,7 @@ class Config:
     CACHE_REDIS_URL = 'redis://localhost:6379/1'
     
     SECURITY_CSRF_IGNORE_UNAUTH_ENDPOINTS = True
+
+    # Resume uploads (used for AI matching)
+    MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB upload limit
+    RESUME_UPLOAD_FOLDER = os.path.join(os.getcwd(), 'instance', 'resumes')
