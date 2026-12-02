@@ -432,6 +432,8 @@
       </div>
     </div>
 
+    <!-- AI placement assistant (only after the token is loaded) -->
+    <ChatAssistant v-if="token" :token="token" @open-source="openSource" />
   </div>
 </template>
 
@@ -439,8 +441,10 @@
 // Main script for the student dashboard
 // We use axios to connect to our Flask backend
 import axios from 'axios'
+import ChatAssistant from './ChatAssistant.vue'
 
 export default {
+  components: { ChatAssistant },
   data() {
     return {
       // Current view (dashboard, profile, etc)
@@ -592,6 +596,14 @@ export default {
             alert('Could not open resume')
         }
     },
+    // Open a drive or company that the AI assistant cited
+    async openSource(src) {
+        if (src.drive_id) {
+            await this.openRecommended({ id: src.drive_id, company_id: src.company_id })
+        } else if (src.company_id) {
+            await this.viewCompany(src.company_id)
+        }
+    },
     matchBadgeClass(score) {
         if (score >= 75) return 'bg-success'
         if (score >= 55) return 'bg-primary'
@@ -708,10 +720,9 @@ export default {
     async fetchNotifications() {
         const config = { headers: { 'Authentication-Token': this.token } }
         try {
-            // Reusing the same backend endpoint but filtered for the user's specific logs could be better
-            // For the demo, we will just fetch the logs and students can see their own export logs
-            const res = await axios.get('http://localhost:5001/api/admin/jobs/logs', config) // For demo, student can see these too or I should add a specific route
-            this.notifications = res.data.filter(log => log.job_name === 'Export CSV' && log.message.includes(this.studentName))
+            // Student-only endpoint: returns this student's own export job logs
+            const res = await axios.get('http://localhost:5001/api/student/notifications', config)
+            this.notifications = res.data
         } catch (e) {
             console.error('Failed to fetch notifications')
         }

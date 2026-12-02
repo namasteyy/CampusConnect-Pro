@@ -3,10 +3,10 @@ import os
 # This part helps Python find our backend folder when we run from the root
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from flask import Flask
-from .config import Config
-from .extensions import db, celery, security, cache
-from .models import User, Role, roles_users
+from flask import Flask, jsonify
+from backend.config import Config
+from backend.extensions import db, celery, security, cache
+from backend.models import User, Role, roles_users
 from flask_security import SQLAlchemyUserDatastore
 from flask_cors import CORS
 
@@ -30,6 +30,10 @@ def add_missing_columns():
 def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
+
+    # Make sure the instance folder (database, resumes, exports) exists
+    from backend.config import INSTANCE_DIR
+    os.makedirs(INSTANCE_DIR, exist_ok=True)
 
     # Initialize all our extensions (Database, Security, etc)
     db.init_app(app)
@@ -78,15 +82,22 @@ def create_app(config_class=Config):
     CORS(app, resources={r"/*": {"origins": "http://localhost:5173"}}, supports_credentials=True)
 
     # Import and register our blueprints (routes)
-    from .routes.auth import auth_bp
-    from .routes.admin import admin_bp
-    from .routes.company import company_bp
-    from .routes.student import student_bp
+    from backend.routes.auth import auth_bp
+    from backend.routes.admin import admin_bp
+    from backend.routes.company import company_bp
+    from backend.routes.student import student_bp
+    from backend.routes.chat import chat_bp
     
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(admin_bp, url_prefix='/api/admin')
     app.register_blueprint(company_bp, url_prefix='/api/company')
     app.register_blueprint(student_bp, url_prefix='/api/student')
+    app.register_blueprint(chat_bp, url_prefix='/api/chat')
+
+    # Return JSON (not an HTML page) when an upload is larger than MAX_CONTENT_LENGTH
+    @app.errorhandler(413)
+    def file_too_large(_err):
+        return jsonify({'message': 'File is too large (max 5 MB)'}), 413
 
     # Create the database tables if they don't exist
     with app.app_context():

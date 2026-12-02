@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify, request, send_file, current_app
 from flask_security import roles_required, current_user
-from ..extensions import db, cache
+from ..extensions import db
 from ..models import PlacementDrive, Application, StudentProfile
 import datetime
 import os
@@ -38,11 +38,10 @@ def create_drive():
         db.session.commit()
         
         # Invalidate student list and admin stats cache
-        from .student import get_open_drives, get_companies
-        from .admin import get_stats
-        cache.delete_memoized(get_open_drives)
-        cache.delete_memoized(get_companies)
-        cache.delete_memoized(get_stats)
+        from .student import bump_student_cache
+        from .admin import clear_stats_cache
+        bump_student_cache()
+        clear_stats_cache()
 
         return jsonify({'message': 'Drive has been created!', 'id': new_drive.id}), 201
     except Exception as err:
@@ -117,10 +116,10 @@ def update_drive(drive_id):
         db.session.commit()
         
         # Invalidate caches
-        from .student import get_open_drives
-        from .admin import get_stats
-        cache.delete_memoized(get_open_drives)
-        cache.delete_memoized(get_stats)
+        from .student import bump_student_cache
+        from .admin import clear_stats_cache
+        bump_student_cache()
+        clear_stats_cache()
         
         return jsonify({'message': 'Drive updated successfully!'})
     except Exception as err:
@@ -180,24 +179,30 @@ def download_applicant_resume(app_id):
 @company_bp.route('/application/<int:app_id>/status', methods=['POST'])
 @roles_required('company')
 def update_application_status(app_id):
-    post_data = request.get_json()
+    post_data = request.get_json(silent=True) or {}
     new_s = post_data.get('status')
+    if new_s not in ('Applied', 'Waitlist', 'Selected', 'Rejected'):
+        return jsonify({'message': 'Invalid status'}), 400
     
     target_app = Application.query.get_or_404(app_id)
     if target_app.drive.company_id != current_user.company_profile.id:
         return jsonify({'message': 'Unauthorized access'}), 403
         
     target_app.status = new_s
+    student = target_app.student
     
     # If student is selected, mark them as 'Placed' in their profile
     if new_s == 'Selected':
-        target_app.student.status = 'Placed'
+        student.status = 'Placed'
+    elif student.status == 'Placed' and not any(a.status == 'Selected' for a in student.applications):
+        # Selection was undone and no other offer exists
+        student.status = 'Active'
         
     db.session.commit()
 
     # Invalidate caches
-    from .admin import get_stats
-    cache.delete_memoized(get_stats)
+    from .admin import clear_stats_cache
+    clear_stats_cache()
 
     return jsonify({'message': 'Application status has been updated'})
 
@@ -209,10 +214,14 @@ def update_drive_status(drive_id):
     if my_drive.company_id != current_user.company_profile.id:
         return jsonify({'message': 'Unauthorized'}), 403
     
-    post_data = request.get_json()
+    post_data = request.get_json(silent=True) or {}
     new_status = post_data.get('status')
     if new_status:
         my_drive.status = new_status
         db.session.commit()
+        from .student import bump_student_cache
+        from .admin import clear_stats_cache
+        bump_student_cache()
+        clear_stats_cache()
         return jsonify({'message': 'Drive status updated!'})
     return jsonify({'error': 'Status is required'}), 400

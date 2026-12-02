@@ -40,12 +40,12 @@ def export_drives_csv(student_id):
         return "Student not found in DB"
         
     import os
-    if not os.path.exists("./instance/"):
-        os.makedirs("./instance/")
+    export_dir = current_app.config['EXPORT_FOLDER']
+    os.makedirs(export_dir, exist_ok=True)
         
     # Filename with timestamp so it is unique
     fname = f"my_export_{student_id}_{int(time.time())}.csv"
-    fpath = f"./instance/{fname}"
+    fpath = os.path.join(export_dir, fname)
     
     # Get all applications this student made
     apps = Application.query.filter_by(student_id=student_id).all()
@@ -74,7 +74,7 @@ def export_drives_csv(student_id):
     new_log = SystemJobLog(
         job_name="Export CSV", 
         status="Success", 
-        message=f"Exported data for {stud.name} (File: {fname})"
+        message=f"Exported data for {stud.name} (student #{stud.id}) (File: {fname})"
     )
     db.session.add(new_log)
     db.session.commit()
