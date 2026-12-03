@@ -157,7 +157,7 @@ def send_daily_reminder():
         if s.user and s.user.email:
             email_body = f"Hey {s.name},\n\nApply soon for these drives:\n\n{reminder_list}"
             # Demonstration of multiple channels (SMS, Webhook, Mail)
-            send_mail(s.user.email, "Reminder: Drives Closing Soon!", email_body)
+            send_mail(s.user.email, "CampusConnect Pro: Drives Closing Soon!", email_body)
             # Simulated student-webhook for demo
             print(f"SIMULATED: Sending Webhook Reminder to {s.name}")
             total = total + 1
@@ -208,7 +208,8 @@ def generate_monthly_report():
 
     admin_mail = current_app.config.get('ADMIN_EMAIL')
     if admin_mail:
-        send_mail(admin_mail, f"Monthly Report - {today.strftime('%m/%Y')}", html_report, is_html=True)
+        subject = f"CampusConnect Pro Monthly Report - {today.strftime('%m/%Y')}"
+        send_mail(admin_mail, subject, html_report, is_html=True)
 
     # Log the report generation
     new_log = SystemJobLog(
@@ -286,14 +287,14 @@ def send_student_monthly_report():
                     </tbody>
                 </table>
                 <div class="footer">
-                    Generated on {today.strftime('%Y-%m-%d')} | Placement Portal
+                    Generated on {today.strftime('%Y-%m-%d')} | CampusConnect Pro
                 </div>
             </div>
         </body>
         </html>
         """
 
-        subject = f"Your Monthly Placement Report - {today.strftime('%B %Y')}"
+        subject = f"Your CampusConnect Pro Monthly Report - {today.strftime('%B %Y')}"
         attachment = None
         attachment_name = None
 

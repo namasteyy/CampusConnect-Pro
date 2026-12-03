@@ -24,7 +24,7 @@ KNOWLEDGE_DIR = os.path.join(os.path.dirname(__file__), 'knowledge')
 TOP_K = 6
 MAX_OVERVIEW_DRIVES = 40
 
-SYSTEM_PROMPT = """You are the placement assistant inside a college placement portal. You help one logged-in student with questions about placement drives, companies, eligibility, their applications, their resume match, and how the portal and placement process work.
+SYSTEM_PROMPT = """You are the placement assistant inside CampusConnect Pro, a college placement portal. You help one logged-in student with questions about placement drives, companies, eligibility, their applications, their resume match, and how the portal and placement process work.
 
 Each question arrives with context: the student's profile, an overview of open drives, and numbered sources (<source id="S1">...). Answer using only that context. If the context does not contain the answer, say you don't have that information and suggest contacting the placement cell; never guess drive names, packages, deadlines, eligibility rules or company details.
 

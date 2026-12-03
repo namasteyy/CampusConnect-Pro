@@ -1,4 +1,4 @@
-# AI helpers for the placement portal:
+# AI helpers for CampusConnect Pro:
 # - resume_parser: pulls plain text out of uploaded resumes (PDF / TXT)
 # - skills: finds known technical / soft skills inside any text
 # - embeddings: turns text into vectors (sentence-transformers, or a built-in fallback)
