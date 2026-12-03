@@ -37,6 +37,7 @@
 
 <script>
 import axios from 'axios'
+import { API_URL } from '@/config'
 
 export default {
   data() {
@@ -51,7 +52,7 @@ export default {
     async handleLogin() {
       this.error = ''
       try {
-        const response = await axios.post('http://localhost:5001/api/auth/login', {
+        const response = await axios.post(`${API_URL}/api/auth/login`, {
           email: this.email,
           password: this.password
         })

@@ -1,7 +1,7 @@
 from flask import Blueprint, request, jsonify
 from flask_security import login_user, logout_user, current_user, auth_required
 from ..extensions import db, security
-from ..models import User, Role, StudentProfile, CompanyProfile, roles_users
+from ..models import User, Role, StudentProfile, CompanyProfile
 from flask_security.utils import hash_password, verify_password
 
 # Authentication blueprint for login and register
@@ -34,10 +34,10 @@ def login():
 
     # Log the user into the session
     login_user(user_obj, remember=True)
-    
+
     # Get user role for the frontend
     my_role = user_obj.roles[0].name if user_obj.roles else 'student'
-    
+
     return jsonify({
         'message': 'Login successful!',
         'token': user_obj.get_auth_token(),
@@ -64,26 +64,26 @@ def register():
         return jsonify({'message': 'This email is already registered!'}), 400
 
     ds = security.datastore
-    
+
     try:
         # Create the user in the database
         # Students are active immediately, companies need admin to approve them
         is_active = True if role_choice == 'student' else False
-        
+
         new_user = ds.create_user(
-            email=email, 
+            email=email,
             password=hash_password(password),
             active=is_active
         )
-        
+
         # Give them the selected role
         my_role = Role.query.filter_by(name=role_choice).first()
         if not my_role:
             # Create role if missing (only for first setup)
             my_role = ds.create_role(name=role_choice)
-        
+
         ds.add_role_to_user(new_user, my_role)
-        
+
         # Create a basic profile depending on the role
         if role_choice == 'student':
             stud_p = StudentProfile(
@@ -101,10 +101,10 @@ def register():
                 status='Pending'
             )
             db.session.add(comp_p)
-            
+
         db.session.commit()
         return jsonify({'message': 'Registration successful!', 'user_id': new_user.id}), 201
-        
+
     except Exception as err:
         db.session.rollback()
         return jsonify({'message': f'Registration failed: {str(err)}'}), 500
@@ -123,7 +123,7 @@ def get_user_info():
     r_name = curr.roles[0].name if curr.roles else 'unknown'
     display_name = "User"
     current_status = "Approved"
-    
+
     # Check profiles to get real name and status
     if r_name == 'student' and curr.student_profile:
         display_name = curr.student_profile.name
@@ -131,7 +131,7 @@ def get_user_info():
     elif r_name == 'company' and curr.company_profile:
         display_name = curr.company_profile.name
         current_status = curr.company_profile.status
-    
+
     return jsonify({
         'email': curr.email,
         'role': r_name,

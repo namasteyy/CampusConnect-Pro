@@ -1,0 +1,29 @@
+[project]
+name = "placement-portal"
+version = "1.0.0"
+description = "Campus placement portal with AI resume matching and a RAG placement assistant"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["frontend"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = [
+    "E722",  # bare except in legacy notification helpers
+    "B904",  # raise ... from err inside except
+]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/ai/assistant.py" = ["E501"]  # the LLM system prompt is prose
+
+[tool.coverage.run]
+source = ["backend"]
+omit = ["backend/tests/*", "backend/celery_worker.py"]

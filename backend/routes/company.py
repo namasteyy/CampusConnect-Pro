@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request, send_file, current_app
 from flask_security import roles_required, current_user
 from ..extensions import db
-from ..models import PlacementDrive, Application, StudentProfile
+from ..models import PlacementDrive, Application
 import datetime
 import os
 
@@ -13,7 +13,7 @@ company_bp = Blueprint('company', __name__)
 @roles_required('company')
 def create_drive():
     post_data = request.get_json()
-    
+
     # Only approved companies can create drives
     company_obj = current_user.company_profile
     if not company_obj or company_obj.status != 'Approved':
@@ -36,7 +36,7 @@ def create_drive():
         )
         db.session.add(new_drive)
         db.session.commit()
-        
+
         # Invalidate student list and admin stats cache
         from .student import bump_student_cache
         from .admin import clear_stats_cache
@@ -53,7 +53,7 @@ def create_drive():
 def get_my_drives():
     my_id = current_user.company_profile.id
     my_drives = PlacementDrive.query.filter_by(company_id=my_id).all()
-    
+
     output_list = []
     for d in my_drives:
         output_list.append({
@@ -74,7 +74,7 @@ def get_drive_details(drive_id):
     # Security check: must be your company's drive
     if drive_obj.company_id != current_user.company_profile.id:
         return jsonify({'message': 'Unauthorized access'}), 403
-        
+
     return jsonify({
         'id': drive_obj.id,
         'title': drive_obj.title,
@@ -97,7 +97,7 @@ def update_drive(drive_id):
     # Security check: must be your company's drive
     if drive_obj.company_id != current_user.company_profile.id:
         return jsonify({'message': 'Unauthorized access'}), 403
-        
+
     data = request.get_json()
     try:
         drive_obj.title = data.get('title', drive_obj.title)
@@ -108,19 +108,19 @@ def update_drive(drive_id):
         drive_obj.criteria_degree = data.get('criteria_degree', drive_obj.criteria_degree)
         drive_obj.criteria_year = data.get('criteria_year', drive_obj.criteria_year)
         drive_obj.package = data.get('package', drive_obj.package)
-        
+
         if 'deadline' in data:
             drive_obj.deadline = datetime.datetime.strptime(data['deadline'], '%Y-%m-%d')
 
         drive_obj.embedding = None  # text may have changed; AI vector is rebuilt on next use
         db.session.commit()
-        
+
         # Invalidate caches
         from .student import bump_student_cache
         from .admin import clear_stats_cache
         bump_student_cache()
         clear_stats_cache()
-        
+
         return jsonify({'message': 'Drive updated successfully!'})
     except Exception as err:
         return jsonify({'message': f'Error: {str(err)}'}), 400
@@ -130,11 +130,11 @@ def update_drive(drive_id):
 @roles_required('company')
 def get_drive_applications(drive_id):
     target_drive = PlacementDrive.query.get_or_404(drive_id)
-    
+
     # Security check: must be your company's drive
     if target_drive.company_id != current_user.company_profile.id:
         return jsonify({'message': 'You cannot view this'}), 403
-        
+
     from ..ai.matching import match
 
     apps = Application.query.filter_by(drive_id=target_drive.id).all()
@@ -145,7 +145,7 @@ def get_drive_applications(drive_id):
             'student_name': a.student.name,
             'cgpa': a.student.cgpa,
             'department': a.student.department,
-            'status': a.status, 
+            'status': a.status,
             'resume': a.student.resume_link,
             'has_resume_file': bool(a.student.resume_filename),
             'skills': [x for x in (a.student.skills or '').split(',') if x],
@@ -174,7 +174,7 @@ def download_applicant_resume(app_id):
     if not os.path.exists(path):
         return jsonify({'message': 'Resume file is missing'}), 404
     return send_file(path, as_attachment=False, download_name=student.resume_filename)
-    
+
 # Update the status of a student's application (Accept/Reject)
 @company_bp.route('/application/<int:app_id>/status', methods=['POST'])
 @roles_required('company')
@@ -183,21 +183,21 @@ def update_application_status(app_id):
     new_s = post_data.get('status')
     if new_s not in ('Applied', 'Waitlist', 'Selected', 'Rejected'):
         return jsonify({'message': 'Invalid status'}), 400
-    
+
     target_app = Application.query.get_or_404(app_id)
     if target_app.drive.company_id != current_user.company_profile.id:
         return jsonify({'message': 'Unauthorized access'}), 403
-        
+
     target_app.status = new_s
     student = target_app.student
-    
+
     # If student is selected, mark them as 'Placed' in their profile
     if new_s == 'Selected':
         student.status = 'Placed'
     elif student.status == 'Placed' and not any(a.status == 'Selected' for a in student.applications):
         # Selection was undone and no other offer exists
         student.status = 'Active'
-        
+
     db.session.commit()
 
     # Invalidate caches
@@ -213,7 +213,7 @@ def update_drive_status(drive_id):
     my_drive = PlacementDrive.query.get_or_404(drive_id)
     if my_drive.company_id != current_user.company_profile.id:
         return jsonify({'message': 'Unauthorized'}), 403
-    
+
     post_data = request.get_json(silent=True) or {}
     new_status = post_data.get('status')
     if new_status:

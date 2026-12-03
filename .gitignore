@@ -1,7 +1,29 @@
-.venv/
+# Python
 __pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Runtime data (database, uploaded resumes, CSV exports)
+instance/
 *.db
+celerybeat-schedule*
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Frontend
 node_modules/
 dist/
-instance/
-*.log
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

@@ -1,17 +1,27 @@
-Flask
-Flask-SQLAlchemy
-Flask-Migrate
-Flask-Security-Too
-Flask-Cors
-redis
-celery
-email_validator
-bcrypt
-argon2_cffi
-Flask-Caching
-requests
-xhtml2pdf
-pypdf
-anthropic
-# Optional: real semantic embeddings for AI matching (falls back to a built-in model if missing)
-# sentence-transformers
+# Web framework & extensions
+Flask>=3.1,<4
+Flask-SQLAlchemy>=3.1,<4
+SQLAlchemy>=2.0,<3
+Flask-Migrate>=4.1,<5
+Flask-Security-Too>=5.6,<6
+Flask-Cors>=5.0,<7
+Flask-Caching>=2.3,<3
+email_validator>=2.2,<3
+bcrypt>=4.2,<6
+argon2_cffi>=23.1,<26
+python-dotenv>=1.0,<2
+
+# Background jobs & cache
+celery>=5.4,<6
+redis>=5.2,<9
+
+# Reports, notifications, resumes
+requests>=2.32,<3
+xhtml2pdf>=0.2.16,<0.3
+pypdf>=5.0,<8
+
+# AI assistant
+anthropic>=2.16,<3
+
+# Optional: semantic embeddings for resume matching (falls back to a built-in model)
+# sentence-transformers>=3.0
