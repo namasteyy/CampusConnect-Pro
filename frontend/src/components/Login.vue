@@ -4,7 +4,7 @@
     <div class="row justify-content-center w-100">
       <div class="col-md-5 col-lg-4 p-4 border rounded shadow">
         <div class="text-center mb-4">
-            <h2 class="mb-1">Student Placement Portal</h2>
+            <h2 class="mb-1">CampusConnect Pro</h2>
             <p class="text-muted">Enter your details to login</p>
         </div>
         

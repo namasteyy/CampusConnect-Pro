@@ -1,10 +1,10 @@
-# Placement Portal
+# CampusConnect Pro
 
-[![CI](https://github.com/namasteyy/Placement-Portal-Application---V2/actions/workflows/ci.yml/badge.svg)](https://github.com/namasteyy/Placement-Portal-Application---V2/actions/workflows/ci.yml)
+[![CI](https://github.com/namasteyy/CampusConnect-Pro/actions/workflows/ci.yml/badge.svg)](https://github.com/namasteyy/CampusConnect-Pro/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
 ![Vue](https://img.shields.io/badge/vue-3-42b883)
 
-A campus placement platform that connects **students**, **recruiting companies** and the
+**CampusConnect Pro** is a campus placement platform that connects **students**, **recruiting companies** and the
 **placement office**. Companies post recruitment drives, students apply to the drives they
 are eligible for, and admins oversee the whole process. AI features rank students against
 job requirements and answer placement questions with a retrieval-augmented assistant.

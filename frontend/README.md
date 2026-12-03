@@ -1,4 +1,4 @@
-# Placement Portal – Frontend
+# CampusConnect Pro – Frontend
 
 Vue 3 single-page app built with Vite. See the [main README](../README.md) for the full setup.
 

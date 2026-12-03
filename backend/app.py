@@ -1,4 +1,4 @@
-"""Flask application factory for the Placement Portal API."""
+"""Flask application factory for the CampusConnect Pro API."""
 import os
 import sys
 
@@ -126,7 +126,7 @@ def create_app(config_class=Config):
     @app.route('/')
     @app.route('/api/health')
     def health():
-        return jsonify({'status': 'ok', 'service': 'placement-portal-api'})
+        return jsonify({'status': 'ok', 'service': 'campusconnect-pro-api'})
 
     with app.app_context():
         db.create_all()
