@@ -340,6 +340,7 @@
 <script>
 // Admin dashboard for managing the whole system
 import axios from 'axios'
+import { API_URL } from '@/config'
 
 export default {
   data() {
@@ -377,19 +378,19 @@ export default {
       const token = localStorage.getItem('token')
       const config = { headers: { 'Authentication-Token': token } }
       try {
-        const statsRes = await axios.get('http://localhost:5001/api/admin/stats', config)
+        const statsRes = await axios.get(`${API_URL}/api/admin/stats`, config)
         this.stats = statsRes.data
         
-        const companiesRes = await axios.get('http://localhost:5001/api/admin/companies', config)
+        const companiesRes = await axios.get(`${API_URL}/api/admin/companies`, config)
         this.companies = companiesRes.data
 
-        const studentsRes = await axios.get('http://localhost:5001/api/admin/students', config)
+        const studentsRes = await axios.get(`${API_URL}/api/admin/students`, config)
         this.students = studentsRes.data
 
-        const drivesRes = await axios.get('http://localhost:5001/api/admin/drives', config)
+        const drivesRes = await axios.get(`${API_URL}/api/admin/drives`, config)
         this.drives = drivesRes.data
 
-        const appsRes = await axios.get('http://localhost:5001/api/admin/applications', config)
+        const appsRes = await axios.get(`${API_URL}/api/admin/applications`, config)
         this.applications = appsRes.data
         
       } catch (err) {
@@ -403,7 +404,7 @@ export default {
         const token = localStorage.getItem('token')
         const config = { headers: { 'Authentication-Token': token } }
         try {
-            await axios.post(`http://localhost:5001/api/admin/company/approve/${companyId}`, {}, config)
+            await axios.post(`${API_URL}/api/admin/company/approve/${companyId}`, {}, config)
             this.fetchData(); // Refresh to update lists
         } catch (e) {
             alert('Failed to approve company')
@@ -415,7 +416,7 @@ export default {
         const token = localStorage.getItem('token')
         const config = { headers: { 'Authentication-Token': token } }
         try {
-            await axios.post(`http://localhost:5001/api/admin/users/${userId}/${action}`, {}, config)
+            await axios.post(`${API_URL}/api/admin/users/${userId}/${action}`, {}, config)
             this.fetchData(); // Refresh
         } catch (e) {
             alert(`Failed to ${action} user`)
@@ -426,7 +427,7 @@ export default {
         const token = localStorage.getItem('token')
         const config = { headers: { 'Authentication-Token': token } }
         try {
-            await axios.post(`http://localhost:5001/api/admin/drives/${driveId}/status`, { status }, config)
+            await axios.post(`${API_URL}/api/admin/drives/${driveId}/status`, { status }, config)
             this.fetchData();
         } catch (e) {
             alert('Failed to update drive status')
@@ -437,7 +438,7 @@ export default {
         const token = localStorage.getItem('token')
         const config = { headers: { 'Authentication-Token': token } }
         try {
-            await axios.post('http://localhost:5001/api/admin/reports/generate', {}, config)
+            await axios.post(`${API_URL}/api/admin/reports/generate`, {}, config)
             alert('Monthly report task triggered!')
             await this.fetchJobLogs()
         } catch (e) {
@@ -450,7 +451,7 @@ export default {
         const token = localStorage.getItem('token')
         const config = { headers: { 'Authentication-Token': token } }
         try {
-            await axios.post('http://localhost:5001/api/admin/reminders/trigger', {}, config)
+            await axios.post(`${API_URL}/api/admin/reminders/trigger`, {}, config)
             alert('Daily reminders task triggered!')
             await this.fetchJobLogs()
         } catch (e) {
@@ -461,7 +462,7 @@ export default {
         const token = localStorage.getItem('token')
         const config = { headers: { 'Authentication-Token': token } }
         try {
-            const res = await axios.get('http://localhost:5001/api/admin/jobs/logs', config)
+            const res = await axios.get(`${API_URL}/api/admin/jobs/logs`, config)
             this.jobLogs = res.data
         } catch (e) {
             console.error('Failed to fetch job logs')
@@ -480,7 +481,7 @@ export default {
         const token = localStorage.getItem('token')
         const config = { headers: { 'Authentication-Token': token } }
         try {
-            const res = await axios.get(`http://localhost:5001/api/admin/search?q=${this.searchQuery}`, config)
+            const res = await axios.get(`${API_URL}/api/admin/search?q=${this.searchQuery}`, config)
             this.searchResults = res.data.results
         } catch (e) {
             console.error(e)
@@ -496,7 +497,7 @@ export default {
         const token = localStorage.getItem('token')
         const config = { headers: { 'Authentication-Token': token } }
         try {
-            await axios.post(`http://localhost:5001/api/admin/company/status/${companyId}`, { status: 'Rejected' }, config)
+            await axios.post(`${API_URL}/api/admin/company/status/${companyId}`, { status: 'Rejected' }, config)
             this.fetchData();
         } catch (e) {
             alert('Failed to reject company')

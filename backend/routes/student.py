@@ -3,7 +3,7 @@ from flask import Blueprint, jsonify, request, send_file, current_app
 from werkzeug.utils import secure_filename
 from flask_security import roles_required, current_user
 from ..extensions import db, cache
-from ..models import StudentProfile, PlacementDrive, CompanyProfile, Application, SystemJobLog
+from ..models import PlacementDrive, CompanyProfile, Application, SystemJobLog
 from ..eligibility import eligibility_issue, is_open_for_applications
 import os
 import glob
@@ -28,11 +28,11 @@ def bump_student_cache():
 def profile():
     # My profile data
     my_profile = current_user.student_profile
-    
+
     if request.method == 'POST':
         # Get data from frontend
         data = request.get_json()
-        
+
         # CGPA arrives as a string from the form; store it as a real number
         try:
             new_cgpa = float(data.get('cgpa', my_profile.cgpa))
@@ -48,12 +48,12 @@ def profile():
         my_profile.department = data.get('department', my_profile.department)
         my_profile.resume_link = data.get('resume_link', my_profile.resume_link)
         my_profile.report_format = data.get('report_format', my_profile.report_format)
-        
+
         # Save changes to the SQLite database
         db.session.commit()
         bump_student_cache()  # eligibility may have changed
         return jsonify({'message': 'Profile updated successfully!'})
-        
+
     # Send profile data back to Vue as JSON
     return jsonify({
         'name': my_profile.name,
@@ -78,28 +78,28 @@ def get_open_drives():
     student_obj = current_user.student_profile
     if not student_obj:
         return jsonify([])
-        
+
     # Check if there is a search query in the URL
     search_query = request.args.get('q', '')
-    
+
     # Filter drives by status and CGPA criteria
     query = PlacementDrive.query.filter(
         PlacementDrive.status == 'Open',
         PlacementDrive.criteria_cgpa <= student_obj.cgpa
     )
-    
+
     # If student is searching for something specific
     if search_query:
         search_filter = f"%{search_query}%"
         query = query.join(CompanyProfile).filter(
-            (PlacementDrive.title.ilike(search_filter)) | 
+            (PlacementDrive.title.ilike(search_filter)) |
             (CompanyProfile.name.ilike(search_filter))
         )
-    
+
     drives_list = query.all()
     final_output = []
     student_dept = student_obj.department.lower().strip()
-    
+
     for d in drives_list:
         # Check branch criteria
         if d.criteria_branch:
@@ -125,7 +125,7 @@ def get_open_drives():
 def apply_drive(drive_id):
     drive_obj = PlacementDrive.query.get_or_404(drive_id)
     student_obj = current_user.student_profile
-    
+
     # Check if student already placed
     if student_obj.status == 'Placed':
         return jsonify({'message': 'You are already placed!'}), 400
@@ -143,15 +143,15 @@ def apply_drive(drive_id):
     old_app = Application.query.filter_by(drive_id=drive_obj.id, student_id=student_obj.id).first()
     if old_app:
         return jsonify({'message': 'Already applied!'}), 400
-        
+
     # Save the application
     new_app = Application(drive_id=drive_obj.id, student_id=student_obj.id)
     db.session.add(new_app)
     db.session.commit()
-    
+
     # Clear cache so list updates on frontend
     bump_student_cache()
-    
+
     return jsonify({'message': 'Applied successfully!'}), 201
 
 # Get list of all approved companies
@@ -164,13 +164,13 @@ def make_companies_cache_key():
 @cache.cached(timeout=600, make_cache_key=make_companies_cache_key) # 10 minute cache
 def get_companies():
     comp_list = CompanyProfile.query.filter_by(status='Approved').all()
-    
+
     final_results = []
     for c in comp_list:
         # Check if company has at least one drive student can join
         can_apply = any(is_open_for_applications(d) and not eligibility_issue(current_user.student_profile, d)
                         for d in c.drives)
-        
+
         final_results.append({
             'id': c.id,
             'name': c.name,
@@ -186,12 +186,12 @@ def get_companies():
 def get_company_details(company_id):
     c = CompanyProfile.query.get_or_404(company_id)
     all_drives = PlacementDrive.query.filter_by(company_id=c.id, status='Open').all()
-    
+
     d_list = []
     for d in all_drives:
         # Eligible = meets the criteria and the deadline hasn't passed
         eligible = is_open_for_applications(d) and not eligibility_issue(current_user.student_profile, d)
-                
+
         d_list.append({
             'id': d.id,
             'title': d.title,
@@ -201,7 +201,7 @@ def get_company_details(company_id):
             'package': d.package,
             'is_eligible': eligible
         })
-        
+
     return jsonify({
         'id': c.id,
         'name': c.name,
@@ -382,9 +382,9 @@ def notifications():
                     SystemJobLog.message.contains(f'(student #{student_obj.id})'))
             .order_by(SystemJobLog.timestamp.desc()).limit(10).all())
     return jsonify([{
-        'id': l.id,
-        'job_name': l.job_name,
-        'status': l.status,
-        'message': l.message,
-        'timestamp': l.timestamp.isoformat()
-    } for l in logs])
+        'id': log.id,
+        'job_name': log.job_name,
+        'status': log.status,
+        'message': log.message,
+        'timestamp': log.timestamp.isoformat()
+    } for log in logs])

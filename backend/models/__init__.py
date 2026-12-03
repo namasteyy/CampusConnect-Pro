@@ -25,7 +25,7 @@ class User(db.Model, UserMixin):
     confirmed_at = db.Column(db.DateTime())
     fs_uniquifier = db.Column(db.String(255), unique=True, nullable=False)
     roles = db.relationship('Role', secondary=roles_users, backref=db.backref('users', lazy='dynamic'))
-    
+
     # Relationships to profile details
     student_profile = db.relationship('StudentProfile', backref='user', uselist=False)
     company_profile = db.relationship('CompanyProfile', backref='user', uselist=False)
@@ -37,8 +37,8 @@ class StudentProfile(db.Model):
     name = db.Column(db.String(100), nullable=False)
     cgpa = db.Column(db.Float, nullable=False)
     department = db.Column(db.String(100), nullable=False)
-    degree = db.Column(db.String(50), nullable=True) 
-    year = db.Column(db.Integer, nullable=True) 
+    degree = db.Column(db.String(50), nullable=True)
+    year = db.Column(db.Integer, nullable=True)
     resume_link = db.Column(db.String(255))
     status = db.Column(db.String(20), default='Active') # Can be Active, Placed, etc.
     report_format = db.Column(db.String(10), default='HTML') # HTML or PDF
@@ -72,7 +72,7 @@ class PlacementDrive(db.Model):
     package = db.Column(db.String(50))
     deadline = db.Column(db.DateTime, nullable=False)
     date_created = db.Column(db.DateTime, default=datetime.datetime.utcnow)
-    status = db.Column(db.String(20), default='Pending') 
+    status = db.Column(db.String(20), default='Pending')
     embedding = db.Column(db.Text)  # JSON vector of title + description + requirements (AI matching)
 
     company = db.relationship('CompanyProfile', backref='drives')

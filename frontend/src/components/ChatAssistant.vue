@@ -54,6 +54,7 @@
 
 <script>
 import axios from 'axios'
+import { API_URL } from '@/config'
 
 export default {
   name: 'ChatAssistant',
@@ -89,7 +90,7 @@ export default {
       this.loading = true
       this.scrollDown()
       try {
-        const res = await axios.post('http://localhost:5001/api/chat/ask', { message: question, history }, {
+        const res = await axios.post(`${API_URL}/api/chat/ask`, { message: question, history }, {
           headers: { 'Authentication-Token': this.token }
         })
         this.messages.push({ role: 'assistant', content: res.data.answer, sources: res.data.sources, mode: res.data.mode })

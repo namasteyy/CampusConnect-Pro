@@ -37,7 +37,7 @@ def _tokens(text):
 
 def _hash_embed(text):
     tokens = _tokens(text)
-    features = tokens + [f'{a}_{b}' for a, b in zip(tokens, tokens[1:])]
+    features = tokens + [f'{a}_{b}' for a, b in zip(tokens, tokens[1:], strict=False)]
     counts = {}
     for f in features:
         digest = hashlib.md5(f.encode('utf-8')).digest()
@@ -88,7 +88,7 @@ def embed(text):
 def cosine(a, b):
     if not a or not b or len(a) != len(b):
         return 0.0
-    return sum(x * y for x, y in zip(a, b))  # vectors are already normalized
+    return sum(x * y for x, y in zip(a, b, strict=True))  # vectors are already normalized
 
 
 # --- Storage helpers: vectors live in a TEXT column as JSON, tagged with the model ---

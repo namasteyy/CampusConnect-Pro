@@ -118,7 +118,7 @@ def get_stats():
     placed_count = StudentProfile.query.filter_by(status='Placed').count()
     company_count = CompanyProfile.query.count()
     drive_count = PlacementDrive.query.filter_by(status='Open').count()
-    
+
     return jsonify({
         'total_students': student_count,
         'placed_students': placed_count,
@@ -138,12 +138,12 @@ def search():
     val = request.args.get('q', '')
     if not val:
         return jsonify({'results': []})
-        
+
     # Using LIKE for simple search
     comp_matches = CompanyProfile.query.filter(CompanyProfile.name.ilike(f'%{val}%')).all()
     stud_matches = StudentProfile.query.filter(StudentProfile.name.ilike(f'%{val}%')).all()
     drive_matches = PlacementDrive.query.filter(PlacementDrive.title.ilike(f'%{val}%')).all()
-    
+
     output = []
     for c in comp_matches:
         output.append({'type': 'Company', 'id': c.id, 'name': c.name, 'status': c.status})
@@ -151,7 +151,7 @@ def search():
         output.append({'type': 'Student', 'id': s.id, 'name': s.name, 'department': s.department})
     for d in drive_matches:
         output.append({'type': 'Drive', 'id': d.id, 'name': d.title, 'company': d.company.name, 'status': d.status})
-        
+
     return jsonify({'results': output})
 
 # View all job applications in the system
@@ -226,12 +226,12 @@ def trigger_reminders():
 def get_job_logs():
     logs = SystemJobLog.query.order_by(SystemJobLog.timestamp.desc()).limit(15).all()
     output = []
-    for l in logs:
+    for log in logs:
         output.append({
-            'id': l.id,
-            'job_name': l.job_name,
-            'status': l.status,
-            'message': l.message,
-            'timestamp': l.timestamp.isoformat()
+            'id': log.id,
+            'job_name': log.job_name,
+            'status': log.status,
+            'message': log.message,
+            'timestamp': log.timestamp.isoformat()
         })
     return jsonify(output)

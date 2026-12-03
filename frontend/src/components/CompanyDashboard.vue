@@ -265,6 +265,7 @@
 
 <script>
 import axios from 'axios'
+import { API_URL } from '@/config'
 
 export default {
   data() {
@@ -315,7 +316,7 @@ export default {
     // Get company profile details from API
     async fetchProfile() {
        try {
-           const res = await axios.get('http://localhost:5001/api/auth/profile', {
+           const res = await axios.get(`${API_URL}/api/auth/profile`, {
              headers: { 'Authentication-Token': this.token }
            })
            this.companyName = res.data.name
@@ -327,7 +328,7 @@ export default {
     // Load all drives created by this company
     async fetchDrives() {
       try {
-        const res = await axios.get('http://localhost:5001/api/company/drives', {
+        const res = await axios.get(`${API_URL}/api/company/drives`, {
           headers: { 'Authentication-Token': this.token }
         })
         this.drives = res.data
@@ -343,10 +344,10 @@ export default {
         const config = { headers: { 'Authentication-Token': this.token } };
         
         if (this.isEditMode) {
-            await axios.put(`http://localhost:5001/api/company/drives/${this.editingDriveId}`, this.newDrive, config);
+            await axios.put(`${API_URL}/api/company/drives/${this.editingDriveId}`, this.newDrive, config);
             alert('Job Drive has been updated!');
         } else {
-            await axios.post('http://localhost:5001/api/company/drives', this.newDrive, config);
+            await axios.post(`${API_URL}/api/company/drives`, this.newDrive, config);
             alert('Job Drive has been created!');
         }
         
@@ -367,7 +368,7 @@ export default {
     // Open modal to edit an existing drive
     async openEditModal(driveId) {
         try {
-            const res = await axios.get(`http://localhost:5001/api/company/drives/${driveId}`, {
+            const res = await axios.get(`${API_URL}/api/company/drives/${driveId}`, {
                 headers: { 'Authentication-Token': this.token }
             });
             this.isEditMode = true;
@@ -394,7 +395,7 @@ export default {
         this.selectedDriveTitle = title
         this.selectedApp = null;
         try {
-            const res = await axios.get(`http://localhost:5001/api/company/drive/${driveId}/applications`, {
+            const res = await axios.get(`${API_URL}/api/company/drive/${driveId}/applications`, {
                 headers: { 'Authentication-Token': this.token }
             })
             this.applications = res.data
@@ -415,7 +416,7 @@ export default {
     // Open the resume file the student uploaded (needs auth header, so fetch as blob)
     async viewUploadedResume(appId) {
         try {
-            const res = await axios.get(`http://localhost:5001/api/company/application/${appId}/resume`, {
+            const res = await axios.get(`${API_URL}/api/company/application/${appId}/resume`, {
                 headers: { 'Authentication-Token': this.token },
                 responseType: 'blob'
             })
@@ -433,7 +434,7 @@ export default {
     // Accept or reject a student
     async updateStatus(appId, status) {
         try {
-            await axios.post(`http://localhost:5001/api/company/application/${appId}/status`, { status }, {
+            await axios.post(`${API_URL}/api/company/application/${appId}/status`, { status }, {
                 headers: { 'Authentication-Token': this.token }
             })
             // Update local state so it looks fast
@@ -448,7 +449,7 @@ export default {
     async markAsComplete(driveId) {
         if(!confirm('Close this drive? Students wont be able to apply anymore.')) return;
         try {
-            await axios.post(`http://localhost:5001/api/company/drives/${driveId}/status`, { status: 'Closed' }, {
+            await axios.post(`${API_URL}/api/company/drives/${driveId}/status`, { status: 'Closed' }, {
                  headers: { 'Authentication-Token': this.token }
             });
             await this.fetchDrives();
@@ -459,7 +460,7 @@ export default {
     // Simple helper to reopen a closed drive
     async reopenDrive(driveId) {
         try {
-            await axios.post(`http://localhost:5001/api/company/drives/${driveId}/status`, { status: 'Open' }, {
+            await axios.post(`${API_URL}/api/company/drives/${driveId}/status`, { status: 'Open' }, {
                  headers: { 'Authentication-Token': this.token }
             });
             await this.fetchDrives();

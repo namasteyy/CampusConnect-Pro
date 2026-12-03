@@ -93,6 +93,7 @@
 
 <script>
 import axios from 'axios'
+import { API_URL } from '@/config'
 
 export default {
   data() {
@@ -119,7 +120,7 @@ export default {
     async handleRegister() {
       this.error = ''
       try {
-        await axios.post('http://localhost:5001/api/auth/register', {
+        await axios.post(`${API_URL}/api/auth/register`, {
           email: this.email,
           password: this.password,
           role: this.role,

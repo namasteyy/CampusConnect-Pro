@@ -1,7 +1,7 @@
 # This file handles all the background jobs like email and reports
 # Using celery for this so it doesn't slow down the website
 from .extensions import celery, db
-from .models import Application, PlacementDrive, StudentProfile, User, SystemJobLog
+from .models import Application, PlacementDrive, StudentProfile, SystemJobLog
 import csv
 import time
 import smtplib
@@ -38,18 +38,18 @@ def export_drives_csv(student_id):
     stud = db.session.get(StudentProfile, student_id)
     if not stud:
         return "Student not found in DB"
-        
+
     import os
     export_dir = current_app.config['EXPORT_FOLDER']
     os.makedirs(export_dir, exist_ok=True)
-        
+
     # Filename with timestamp so it is unique
     fname = f"my_export_{student_id}_{int(time.time())}.csv"
     fpath = os.path.join(export_dir, fname)
-    
+
     # Get all applications this student made
     apps = Application.query.filter_by(student_id=student_id).all()
-    
+
     # Writing to CSV file
     with open(fpath, 'w', newline='') as f:
         writer = csv.writer(f)
@@ -63,22 +63,22 @@ def export_drives_csv(student_id):
                 a.status,
                 a.date_applied.strftime('%d-%m-%Y')
             ])
-            
+
     # Send email notification after file is ready
     if stud.user and stud.user.email:
         subj = "Export Work Finished!"
         body = f"Hello {stud.name},\n\nYour placement history export is done. Filename: {fname}\n\nCheck it out!"
         send_mail(stud.user.email, subj, body)
-        
+
     # Log the successful export
     new_log = SystemJobLog(
-        job_name="Export CSV", 
-        status="Success", 
+        job_name="Export CSV",
+        status="Success",
         message=f"Exported data for {stud.name} (student #{stud.id}) (File: {fname})"
     )
     db.session.add(new_log)
     db.session.commit()
-            
+
     return f"Exported to {fname}"
 
 # My main email function (supports HTML and Attachments)
@@ -88,19 +88,19 @@ def send_mail(to_email, subject, msg_text, is_html=False, file_data=None, file_n
     msg['From'] = conf['MAIL_DEFAULT_SENDER']
     msg['To'] = to_email
     msg['Subject'] = subject
-    
+
     # Attach body
     if is_html:
         msg.attach(MIMEText(msg_text, 'html'))
     else:
         msg.attach(MIMEText(msg_text, 'plain'))
-        
+
     # Attach file if we have one (like PDF)
     if file_data:
         attachment = MIMEApplication(file_data)
         attachment.add_header('Content-Disposition', 'attachment', filename=file_name)
         msg.attach(attachment)
-        
+
     try:
         # Standard SMTP setup
         s = smtplib.SMTP(conf['MAIL_SERVER'], conf['MAIL_PORT'])
@@ -119,7 +119,8 @@ def send_mail(to_email, subject, msg_text, is_html=False, file_data=None, file_n
 # Hits the Google Chat webhook for Admin
 def send_gchat_webhook(msg):
     url = current_app.config.get('GCHAT_WEBHOOK_URL')
-    if not url: return False
+    if not url:
+        return False
     try:
         requests.post(url, json={"text": msg}, timeout=5)
         return True
@@ -132,24 +133,24 @@ def send_daily_reminder():
     right_now = datetime.datetime.utcnow()
     # Check drives closing in next 3 days
     future_3d = right_now + datetime.timedelta(days=3)
-    
+
     drives = PlacementDrive.query.filter(
         PlacementDrive.deadline > right_now,
         PlacementDrive.deadline <= future_3d,
         PlacementDrive.status == 'Open'
     ).all()
-    
+
     if not drives:
         return "No upcoming deadlines today"
-        
+
     # Find all students who are not placed yet
     students = StudentProfile.query.filter_by(status='Active').all()
-    
+
     # Build the message string
     reminder_list = "Upcoming Deadlines:\n"
     for d in drives:
         reminder_list += f"-> {d.title} at {d.company.name} (Deadline: {d.deadline.strftime('%d-%m-%Y')})\n"
-    
+
     # Loop and send to each student
     total = 0
     for s in students:
@@ -160,19 +161,19 @@ def send_daily_reminder():
             # Simulated student-webhook for demo
             print(f"SIMULATED: Sending Webhook Reminder to {s.name}")
             total = total + 1
-            
+
     # Tell the admin too
     send_gchat_webhook(f"Reminders sent to {total} students for {len(drives)} drives.")
-    
+
     # Log the event
     new_log = SystemJobLog(
-        job_name="Daily Reminders", 
-        status="Success", 
+        job_name="Daily Reminders",
+        status="Success",
         message=f"Sent {total} reminders for {len(drives)} upcoming drives."
     )
     db.session.add(new_log)
     db.session.commit()
-    
+
     return f"Done sending {total} reminders"
 
 # Monthly report for the placement head (Admin)
@@ -180,13 +181,14 @@ def send_daily_reminder():
 def generate_monthly_report():
     today = datetime.datetime.utcnow()
     last_month = today - datetime.timedelta(days=30)
-    
+
     # Count stuff from the last month
     drives_done = PlacementDrive.query.filter(PlacementDrive.date_created >= last_month).count()
     apps_got = Application.query.filter(Application.date_applied >= last_month).count()
-    selected = Application.query.filter(Application.status == 'Selected', Application.date_applied >= last_month).count()
+    selected = Application.query.filter(
+        Application.status == 'Selected', Application.date_applied >= last_month).count()
     total_placed = StudentProfile.query.filter_by(status='Placed').count()
-    
+
     # HTML template with basic table
     html_report = f"""
     <html>
@@ -203,20 +205,20 @@ def generate_monthly_report():
     </body>
     </html>
     """
-    
+
     admin_mail = current_app.config.get('ADMIN_EMAIL')
     if admin_mail:
         send_mail(admin_mail, f"Monthly Report - {today.strftime('%m/%Y')}", html_report, is_html=True)
-    
+
     # Log the report generation
     new_log = SystemJobLog(
-        job_name="Monthly Admin Report", 
-        status="Success", 
+        job_name="Monthly Admin Report",
+        status="Success",
         message=f"Generated and sent monthly activity report to Admin ({admin_mail})."
     )
     db.session.add(new_log)
     db.session.commit()
-        
+
     return "Admin report sent"
 
 # Scheduled task to send personalized monthly activity reports to students
@@ -224,22 +226,22 @@ def generate_monthly_report():
 def send_student_monthly_report():
     today = datetime.datetime.utcnow()
     one_month_ago = today - datetime.timedelta(days=30)
-    
+
     all_students = StudentProfile.query.all()
     count = 0
-    
+
     for student in all_students:
         if not (student.user and student.user.email):
             continue
-            
+
         apps = Application.query.filter(
             Application.student_id == student.id,
             Application.date_applied >= one_month_ago
         ).all()
-        
+
         if not apps:
             continue
-            
+
         # Create HTML content for the report
         rows_html = ""
         for app in apps:
@@ -251,7 +253,7 @@ def send_student_monthly_report():
                 <td>{app.date_applied.strftime('%Y-%m-%d')}</td>
             </tr>
             """
-            
+
         my_html = f"""
         <html>
         <head>
@@ -290,11 +292,11 @@ def send_student_monthly_report():
         </body>
         </html>
         """
-        
+
         subject = f"Your Monthly Placement Report - {today.strftime('%B %Y')}"
         attachment = None
         attachment_name = None
-        
+
         # Check student's preferred format
         if student.report_format == 'PDF':
             pdf_bytes = generate_pdf(my_html)
@@ -302,14 +304,15 @@ def send_student_monthly_report():
                 attachment = pdf_bytes
                 attachment_name = f"Monthly_Report_{today.strftime('%m_%Y')}.pdf"
                 message = f"Hi {student.name},\n\nPlease find your monthly placement activity report attached as a PDF."
-                send_mail(student.user.email, subject, message, is_html=False, file_data=attachment, file_name=attachment_name)
+                send_mail(student.user.email, subject, message, is_html=False,
+                          file_data=attachment, file_name=attachment_name)
             else:
                 # Fallback to HTML if PDF fails
                 send_mail(student.user.email, subject, my_html, is_html=True)
         else:
             # Standard HTML email
             send_mail(student.user.email, subject, my_html, is_html=True)
-            
+
         count += 1
-        
+
     return f"Sent monthly reports to {count} students"

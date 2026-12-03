@@ -441,6 +441,7 @@
 // Main script for the student dashboard
 // We use axios to connect to our Flask backend
 import axios from 'axios'
+import { API_URL } from '@/config'
 import ChatAssistant from './ChatAssistant.vue'
 
 export default {
@@ -512,10 +513,10 @@ export default {
     async loadDashboardData() {
       const config = { headers: { 'Authentication-Token': this.token } }
       try {
-        const compRes = await axios.get('http://localhost:5001/api/student/companies', config)
+        const compRes = await axios.get(`${API_URL}/api/student/companies`, config)
         this.companies = compRes.data
         
-        const appsRes = await axios.get('http://localhost:5001/api/student/my-applications', config)
+        const appsRes = await axios.get(`${API_URL}/api/student/my-applications`, config)
         this.myApps = appsRes.data
       } catch (e) {
         console.error(e)
@@ -524,7 +525,7 @@ export default {
     async viewCompany(companyId) {
         const config = { headers: { 'Authentication-Token': this.token } }
         try {
-            const res = await axios.get(`http://localhost:5001/api/student/companies/${companyId}`, config)
+            const res = await axios.get(`${API_URL}/api/student/companies/${companyId}`, config)
             this.selectedCompany = res.data
             this.view = 'company_details'
         } catch (e) {
@@ -537,7 +538,7 @@ export default {
         this.driveMatch = null
         this.view = 'drive_details'
         try {
-            const res = await axios.get(`http://localhost:5001/api/student/drives/${drive.id}/match`, {
+            const res = await axios.get(`${API_URL}/api/student/drives/${drive.id}/match`, {
                 headers: { 'Authentication-Token': this.token }
             })
             this.driveMatch = res.data
@@ -548,7 +549,7 @@ export default {
     async loadRecommendations() {
         this.recLoading = true
         try {
-            const res = await axios.get('http://localhost:5001/api/student/drives/recommended', {
+            const res = await axios.get(`${API_URL}/api/student/drives/recommended`, {
                 headers: { 'Authentication-Token': this.token }
             })
             this.recommendations = res.data
@@ -570,7 +571,7 @@ export default {
         form.append('resume', this.resumeFile)
         this.resumeUploading = true
         try {
-            const res = await axios.post('http://localhost:5001/api/student/resume', form, {
+            const res = await axios.post(`${API_URL}/api/student/resume`, form, {
                 headers: { 'Authentication-Token': this.token }
             })
             this.profile.skills = res.data.skills
@@ -587,7 +588,7 @@ export default {
     },
     async viewMyResume() {
         try {
-            const res = await axios.get('http://localhost:5001/api/student/resume', {
+            const res = await axios.get(`${API_URL}/api/student/resume`, {
                 headers: { 'Authentication-Token': this.token },
                 responseType: 'blob'
             })
@@ -613,7 +614,7 @@ export default {
     async loadProfile() {
         const config = { headers: { 'Authentication-Token': this.token } }
         try {
-            const res = await axios.get('http://localhost:5001/api/student/profile', config)
+            const res = await axios.get(`${API_URL}/api/student/profile`, config)
             this.profile = res.data
             this.studentName = this.profile.name || 'Student'
         } catch (e) {
@@ -623,7 +624,7 @@ export default {
     async updateProfile() {
         const config = { headers: { 'Authentication-Token': this.token } }
         try {
-            await axios.post('http://localhost:5001/api/student/profile', this.profile, config)
+            await axios.post(`${API_URL}/api/student/profile`, this.profile, config)
             this.studentName = this.profile.name
             alert('Profile updated successfully')
             this.view = 'dashboard'
@@ -636,7 +637,7 @@ export default {
     async apply(driveId) {
       if (!confirm('Are you sure you want to apply for this drive?')) return;
       try {
-        await axios.post(`http://localhost:5001/api/student/apply/${driveId}`, {}, {
+        await axios.post(`${API_URL}/api/student/apply/${driveId}`, {}, {
            headers: { 'Authentication-Token': this.token }
         })
         alert('Applied successfully!')
@@ -651,7 +652,7 @@ export default {
         this.exportLoading = true
         this.csvReady = false
         try {
-            await axios.post('http://localhost:5001/api/student/export/csv', {}, {
+            await axios.post(`${API_URL}/api/student/export/csv`, {}, {
                 headers: { 'Authentication-Token': this.token }
             })
             // Optimistically add a "Started" notification
@@ -666,7 +667,7 @@ export default {
             const poll = setInterval(async () => {
                 attempts++
                 try {
-                    const check = await axios.get('http://localhost:5001/api/student/export/download', {
+                    const check = await axios.get(`${API_URL}/api/student/export/download`, {
                         headers: { 'Authentication-Token': this.token },
                         responseType: 'blob'
                     })
@@ -695,7 +696,7 @@ export default {
     },
     async downloadCSV() {
         try {
-            const res = await axios.get('http://localhost:5001/api/student/export/download', {
+            const res = await axios.get(`${API_URL}/api/student/export/download`, {
                 headers: { 'Authentication-Token': this.token },
                 responseType: 'blob'
             })
@@ -721,7 +722,7 @@ export default {
         const config = { headers: { 'Authentication-Token': this.token } }
         try {
             // Student-only endpoint: returns this student's own export job logs
-            const res = await axios.get('http://localhost:5001/api/student/notifications', config)
+            const res = await axios.get(`${API_URL}/api/student/notifications`, config)
             this.notifications = res.data
         } catch (e) {
             console.error('Failed to fetch notifications')
