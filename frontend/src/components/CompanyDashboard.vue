@@ -85,7 +85,9 @@
         <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
              <div>
                 <h4 class="mb-1">Review Applications</h4>
-                <p class="mb-0 text-muted">Viewing for: <b>{{ selectedDriveTitle }}</b></p>
+                <p class="mb-0 text-muted">Viewing for: <b>{{ selectedDriveTitle }}</b>
+                    <span class="small ms-2"><i class="fas fa-magic text-primary me-1"></i>Ranked by AI resume match</span>
+                </p>
              </div>
              <button class="btn btn-sm btn-close" @click="selectedDriveId = null"></button>
         </div>
@@ -102,7 +104,11 @@
                                 <div class="fw-bold">{{ app.student_name }}</div>
                                 <small>CGPA: {{ app.cgpa }}</small>
                             </div>
-                            <span class="badge bg-light text-dark">{{ app.status }}</span>
+                            <div class="text-end">
+                                <span v-if="app.match" :class="['badge me-1', matchBadgeClass(app.match.score)]" :title="app.match.label">{{ app.match.score }}% match</span>
+                                <span v-else class="badge bg-light text-muted border me-1" title="No resume uploaded">No resume</span>
+                                <span class="badge bg-light text-dark">{{ app.status }}</span>
+                            </div>
                         </div>
                     </button>
                 </div>
@@ -113,13 +119,34 @@
             <div class="col-md-7">
                  <div v-if="selectedApp" class="p-3 border rounded shadow-sm bg-light">
                      <h4>{{ selectedApp.student_name }}</h4>
-                     <p>Academic Record: <b>{{ selectedApp.cgpa }} CGPA</b></p>
+                     <p>Academic Record: <b>{{ selectedApp.cgpa }} CGPA</b> <span v-if="selectedApp.department" class="text-muted">· {{ selectedApp.department }}</span></p>
+
+                     <div v-if="selectedApp.match" class="mb-3 p-3 bg-white border rounded">
+                         <div class="d-flex align-items-center gap-2 mb-2">
+                             <span :class="['badge fs-6', matchBadgeClass(selectedApp.match.score)]">{{ selectedApp.match.score }}%</span>
+                             <b>{{ selectedApp.match.label }}</b>
+                             <span class="text-muted small">
+                                 (similarity {{ selectedApp.match.semantic_similarity }}%<span v-if="selectedApp.match.skill_coverage !== null">, skills {{ selectedApp.match.skill_coverage }}%</span>)
+                             </span>
+                         </div>
+                         <div v-if="selectedApp.match.matched_skills.length" class="small mb-1">
+                             <span class="text-muted me-1">Has:</span>
+                             <span v-for="sk in selectedApp.match.matched_skills" :key="sk" class="badge bg-success bg-opacity-10 text-success me-1">{{ sk }}</span>
+                         </div>
+                         <div v-if="selectedApp.match.missing_skills.length" class="small">
+                             <span class="text-muted me-1">Missing:</span>
+                             <span v-for="sk in selectedApp.match.missing_skills" :key="sk" class="badge bg-danger bg-opacity-10 text-danger me-1">{{ sk }}</span>
+                         </div>
+                     </div>
                      
-                     <div class="mb-4">
-                         <a :href="selectedApp.resume" target="_blank" class="btn btn-sm btn-primary" v-if="selectedApp.resume">
-                              View Resume
+                     <div class="mb-4 d-flex gap-2">
+                         <button v-if="selectedApp.has_resume_file" class="btn btn-sm btn-primary" @click="viewUploadedResume(selectedApp.id)">
+                              <i class="fas fa-file-pdf me-1"></i> View Uploaded Resume
+                         </button>
+                         <a :href="selectedApp.resume" target="_blank" class="btn btn-sm btn-outline-primary" v-if="selectedApp.resume">
+                              Resume Link
                          </a>
-                         <span class="text-muted" v-else>No resume uploaded</span>
+                         <span class="text-muted" v-if="!selectedApp.has_resume_file && !selectedApp.resume">No resume uploaded</span>
                      </div>
 
                      <div class="border-top pt-3">
@@ -205,6 +232,12 @@
               <div class="mb-3">
                 <label class="form-label">Job Description</label>
                 <textarea v-model="newDrive.description" class="form-control" rows="2" required></textarea>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label">Requirements / Skills</label>
+                <textarea v-model="newDrive.requirements" class="form-control" rows="2" placeholder="e.g. Python, SQL, REST APIs, Git"></textarea>
+                <div class="form-text">Listed skills are used to AI-rank applicants against their resumes.</div>
               </div>
               
               <div class="row g-3 mb-4">
@@ -378,6 +411,24 @@ export default {
     // Select an application to review
     reviewApplication(app) {
         this.selectedApp = app;
+    },
+    // Open the resume file the student uploaded (needs auth header, so fetch as blob)
+    async viewUploadedResume(appId) {
+        try {
+            const res = await axios.get(`http://localhost:5001/api/company/application/${appId}/resume`, {
+                headers: { 'Authentication-Token': this.token },
+                responseType: 'blob'
+            })
+            window.open(window.URL.createObjectURL(res.data), '_blank')
+        } catch (e) {
+            alert('Could not open resume')
+        }
+    },
+    matchBadgeClass(score) {
+        if (score >= 75) return 'bg-success'
+        if (score >= 55) return 'bg-primary'
+        if (score >= 35) return 'bg-warning text-dark'
+        return 'bg-secondary'
     },
     // Accept or reject a student
     async updateStatus(appId, status) {

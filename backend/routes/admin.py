@@ -88,6 +88,8 @@ def approve_company(company_id):
     comp_obj.user.active = True # Let them log in now
     db.session.commit()
     clear_stats_cache()
+    from .student import bump_student_cache
+    bump_student_cache()
     return jsonify({'message': f'Approved company: {comp_obj.name}'})
 
 # Update the status of a company (e.g. Reject them)
@@ -100,13 +102,16 @@ def update_company_status(company_id):
     if new_status:
         comp_obj.status = new_status
         db.session.commit()
+        clear_stats_cache()
+        from .student import bump_student_cache
+        bump_student_cache()  # approved company list changed
         return jsonify({'message': 'Status updated!'})
     return jsonify({'error': 'No status provided'}), 400
 
 # Get basic stats for the dashboard cards
 @admin_bp.route('/stats', methods=['GET'])
 @roles_required('admin')
-@cache.cached(timeout=300) # Cache stats for 5 minutes
+@cache.cached(timeout=300, key_prefix='admin_stats') # Cache stats for 5 minutes
 def get_stats():
     # Regular counts using SQLAlchemy
     student_count = StudentProfile.query.count()
@@ -123,7 +128,8 @@ def get_stats():
 
 # Helper to clear stats cache
 def clear_stats_cache():
-    cache.delete_memoized(get_stats)
+    # delete_memoized() doesn't work for @cache.cached views; delete the key directly
+    cache.delete('admin_stats')
 
 # Search for companies, students, and drives
 @admin_bp.route('/search', methods=['GET'])
@@ -192,6 +198,8 @@ def update_drive_status(drive_id):
         d_obj.status = new_s
         db.session.commit()
         clear_stats_cache()
+        from .student import bump_student_cache
+        bump_student_cache()  # open drives changed
         return jsonify({'message': 'Drive status updated!'})
     return jsonify({'error': 'Status is missing'}), 400
 

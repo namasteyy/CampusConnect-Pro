@@ -1,10 +1,15 @@
 import os
 
+# Project root (folder that contains backend/ and frontend/). Paths are built from here so
+# the Flask app and the Celery worker use the same files no matter where they are started.
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+INSTANCE_DIR = os.path.join(BASE_DIR, 'instance')
+
 # Our main configuration class
 class Config:
     # Use environment variables if they exist, otherwise use these defaults
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'my-college-project-key-456'
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or 'sqlite:///' + os.path.join(os.getcwd(), 'instance', 'ppa.db')
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or 'sqlite:///' + os.path.join(INSTANCE_DIR, 'ppa.db')
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     
     # Password hashing salt
@@ -36,3 +41,15 @@ class Config:
     CACHE_REDIS_URL = 'redis://localhost:6379/1'
     
     SECURITY_CSRF_IGNORE_UNAUTH_ENDPOINTS = True
+
+    # Resume uploads (used for AI matching)
+    MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB upload limit
+    RESUME_UPLOAD_FOLDER = os.path.join(INSTANCE_DIR, 'resumes')
+    EXPORT_FOLDER = INSTANCE_DIR  # student CSV exports
+
+    # AI placement assistant (RAG chatbot). Needs ANTHROPIC_API_KEY in the environment;
+    # without it the assistant answers in "retrieval only" mode (shows matching sources).
+    CHAT_MODEL = os.environ.get('CHAT_MODEL', 'claude-opus-5-5')
+    CHAT_EFFORT = os.environ.get('CHAT_EFFORT', 'low')  # low | medium | high
+    CHAT_RATE_LIMIT = int(os.environ.get('CHAT_RATE_LIMIT', 20))  # questions per window per student
+    CHAT_RATE_WINDOW_SECONDS = 600
